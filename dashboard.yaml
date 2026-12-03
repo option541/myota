@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards
+data:
+  provider.yaml: |
+    apiVersion: 1
+    providers:
+    - name: myota
+      folder: ''
+      type: file
+      disableDeletion: false
+      options:
+        path: /etc/grafana/provisioning/dashboards
+  myota-dashboard.json: |
+    {
+      "title": "MyOTA 发布看板",
+      "uid": "myota-main",
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "数据库连通性",
+          "gridPos": {"h": 6, "w": 6, "x": 0, "y": 0},
+          "targets": [{"expr": "myota_db_up", "refId": "A"}],
+          "options": {"reduceOptions": {"calcs": ["lastNotNull"]}}
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "累计上报（成功 vs 失败）",
+          "gridPos": {"h": 6, "w": 18, "x": 6, "y": 0},
+          "targets": [
+            {"expr": "sum(myota_reports_total{result=\"success\"})", "legendFormat": "成功", "refId": "A"},
+            {"expr": "sum(myota_reports_total{result=\"failed\"})", "legendFormat": "失败", "refId": "B"}
+          ]
+        },
+        {
+          "id": 3,
+          "type": "bargauge",
+          "title": "任务按状态",
+          "gridPos": {"h": 8, "w": 24, "x": 0, "y": 6},
+          "targets": [
+            {"expr": "sum by (status) (myota_tasks_total)", "legendFormat": "{{status}}", "refId": "A"}
+          ]
+        }
+      ],
+      "schemaVersion": 38,
+      "version": 1
+    }

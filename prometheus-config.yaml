@@ -1,0 +1,73 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+
+    # 告警发到哪里
+    alerting:
+      alertmanagers:
+      - static_configs:
+        - targets: ["alertmanager:9093"]
+
+    # 规则文件
+    rule_files:
+    - /etc/prometheus/rules.yml
+
+    scrape_configs:
+    - job_name: 'myota'
+      kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [default]
+      relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        regex: myota
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_ip]
+        target_label: __address__
+        replacement: $1:8080
+      - target_label: __metrics_path__
+        replacement: /metrics
+
+  rules.yml: |
+    groups:
+    - name: myota
+      rules:
+      # 规则 1：数据库连不上
+      - alert: MyotaDatabaseDown
+        expr: absent(myota_db_up) or myota_db_up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "MyOTA 数据库连接异常"
+          description: "Pod {{ $labels.instance }} 无法连接 MySQL，持续 30 秒"
+
+
+      # 规则 3：抓取失败（最基础的告警）
+      - alert: MyotaTargetDown
+        expr: up{job="myota"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "MyOTA 指标抓取失败"
+          description: "目标 {{ $labels.instance }} 已 30 秒无法被抓取"
+
+      # 规则 2：失败率过高（用 rate 算近期比率）
+      - alert: MyotaHighFailureRate
+        expr: |
+          sum(rate(myota_reports_total{result="failed"}[2m]))
+          /
+          sum(rate(myota_reports_total[2m])) > 0.10
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "OTA 发布失败率超过 10%"
+          description: "近 2 分钟失败率 {{ $value | humanizePercentage }}"
