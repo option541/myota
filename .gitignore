@@ -1,0 +1,26 @@
+# 二进制
+/myota-server
+/simulator
+/controller
+*.exe
+
+# 密钥与本地配置
+.env
+.env.*
+*.key
+*.pem
+secret.local.yaml
+
+# 临时文件
+*.log
+*.tar
+*.tar.gz
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Go
+vendor/
